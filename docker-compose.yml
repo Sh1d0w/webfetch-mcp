@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  webfetch-mcp-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: webfetch-mcp-server
+    restart: unless-stopped
+    environment:
+      - PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+      - PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+    networks:
+      - mcp-network
+
+networks:
+  mcp-network:
+    driver: bridge
