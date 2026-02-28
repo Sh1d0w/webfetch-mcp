@@ -35,6 +35,20 @@ make logs       # Follow container logs (if running)
 make debug      # Run in foreground to see output
 ```
 
+### Running from GitHub (npx)
+
+Run directly from your GitHub repository without cloning:
+
+```bash
+npx git+https://github.com/Sh1d0w/webfetch-mcp.git -- -i
+```
+
+Or with the package name:
+
+```bash
+npx webfetch-mcp-server@latest -- -i
+```
+
 ### Running Locally
 
 Install dependencies:
