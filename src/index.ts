@@ -32,6 +32,7 @@ function createTurndownService(): TurndownService {
 async function getBrowser(): Promise<any> {
   if (!browserInstance) {
     browserInstance = await (puppeteer as any).launch({
+      executablePath: '/usr/bin/chromium',
       headless: true,
       args: [
         '--no-sandbox',
