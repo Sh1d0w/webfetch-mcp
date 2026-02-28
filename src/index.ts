@@ -3,6 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod/v4';
 import PuppeteerStealthPlugin from 'puppeteer-extra-plugin-stealth';
 import TurndownService from 'turndown';
+import * as PuppeteerExtra from 'puppeteer-extra';
 
 const server = new McpServer({
   name: 'webfetch-mcp-server',
@@ -10,8 +11,7 @@ const server = new McpServer({
 });
 
 // Initialize puppeteer-extra with stealth plugin
-const PuppeteerExtra = require('puppeteer-extra');
-PuppeteerExtra.use(PuppeteerStealthPlugin());
+(PuppeteerExtra as any).use(PuppeteerStealthPlugin());
 
 const DEFAULT_TIMEOUT_MS = 30000;
 
@@ -31,7 +31,7 @@ function createTurndownService(): TurndownService {
 
 async function getBrowser(): Promise<any> {
   if (!browserInstance) {
-    browserInstance = await PuppeteerExtra.launch({
+    browserInstance = await (PuppeteerExtra as any).launch({
       headless: true,
       args: [
         '--no-sandbox',
