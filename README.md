@@ -13,51 +13,25 @@ An MCP (Model Context Protocol) server that fetches webpages by URL, renders Jav
 
 ## Quick Start
 
-### Using Docker with docker-compose
+### Using Docker with Streamable Transport
 
-Build and run the server:
-
-```bash
-docker-compose build
-docker-compose up -d
-```
-
-### Using Docker without docker-compose (Recommended for LM Studio)
-
-**Why use `docker run` instead of `exec`?**  
-The container needs to start fresh each time MCP connects. Using `docker run --rm` ensures a clean state and avoids issues with containers stuck in restarting loops.
-
-Build the image:
+Build the image (no server needed to be running):
 
 ```bash
 make build
 # or: docker build -t webfetch-mcp-server .
 ```
 
-Run the container manually (keeps it running):
+Configure your MCP client to use streamable transport with Docker. The container will be started on-demand by the MCP client.
 
-```bash
-make run
-# or: docker run -d --rm --name webfetch-mcp-server webfetch-mcp-server
-```
-
-Test it runs correctly:
-
-```bash
-make debug
-# or: docker run --rm webfetch-mcp-server
-```
-
-### Using Make (Recommended)
+### Using Make
 
 A `Makefile` is included for easy management:
 
 ```bash
 make build      # Build the Docker image
-make run        # Start container in background
-make stop       # Stop the container
 make clean      # Remove container and image
-make logs       # Follow container logs
+make logs       # Follow container logs (if running)
 make debug      # Run in foreground to see output
 ```
 
@@ -93,6 +67,16 @@ npm start
 
 ## MCP Client Configuration
 
+### Docker Streamable Transport
+
+Configure your MCP client to use streamable transport. The container starts on-demand when the MCP client connects.
+
+**Docker run command (for reference):**
+
+```bash
+docker run --rm -i webfetch-mcp-server node dist/index.js
+```
+
 ### Cursor
 
 Add to your `.cursorrules` or Cursor MCP settings:
@@ -102,7 +86,7 @@ Add to your `.cursorrules` or Cursor MCP settings:
   "mcpServers": {
     "webfetch": {
       "command": "docker",
-      "args": ["exec", "-i", "webfetch-mcp-server", "node", "dist/index.js"]
+      "args": ["run", "--rm", "-i", "webfetch-mcp-server", "node", "dist/index.js"]
     }
   }
 }
@@ -117,7 +101,7 @@ Edit `~/Library/Application Support/Claude/claude_config.json`:
   "mcpServers": {
     "webfetch": {
       "command": "docker",
-      "args": ["exec", "-i", "webfetch-mcp-server", "node", "dist/index.js"]
+      "args": ["run", "--rm", "-i", "webfetch-mcp-server", "node", "dist/index.js"]
     }
   }
 }
@@ -132,51 +116,39 @@ Edit `~/.config/claude/claude_config.json`:
   "mcpServers": {
     "webfetch": {
       "command": "docker",
-      "args": ["exec", "-i", "webfetch-mcp-server", "node", "dist/index.js"]
+      "args": ["run", "--rm", "-i", "webfetch-mcp-server", "node", "dist/index.js"]
     }
   }
 }
 ```
 
-### LM Studio (Without docker-compose)
-
-**Important:** Use `docker run --rm` instead of `docker exec`. This ensures the container starts fresh for each MCP connection, avoiding issues with containers stuck in restarting loops.
+### LM Studio
 
 In LM Studio MCP settings:
 
 - **Name**: webfetch
-- **Type**: stdio
+- **Type**: stdio (streamable transport)
 - **Command**: `docker`
-- **Arguments**: `run --rm -i --entrypoint node webfetch-mcp-server dist/index.js`
+- **Arguments**: `run --rm -i webfetch-mcp-server node dist/index.js`
 
 **Why this works:**
 - `--rm`: Automatically removes container after exit (clean state each time)
 - `-i`: Keeps stdin open for MCP communication
-- `--entrypoint node`: Overrides the Dockerfile entrypoint to run your script directly
-- No need for a persistent container - LM Studio starts it on-demand
-
-**Alternative: Persistent Container**
-
-If you prefer keeping a container running (like with docker-compose):
-
-1. Start once: `docker run -d --name webfetch-mcp-server webfetch-mcp-server`
-2. Use in LM Studio:
-   - **Command**: `docker`
-   - **Arguments**: `exec -i webfetch-mcp-server node dist/index.js`
+- Container starts on-demand when LM Studio connects
 
 ### opencode
 
 Add to your opencode configuration:
 
 ```typescript
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
 // In your config file
 {
   mcpServers: {
     webfetch: {
       command: 'docker',
-      args: ['run', '--rm', '-i', '--entrypoint', 'node', 'webfetch-mcp-server', 'dist/index.js']
+      args: ['run', '--rm', '-i', 'webfetch-mcp-server', 'node', 'dist/index.js']
     }
   }
 }
@@ -250,12 +222,7 @@ Or directly with Docker:
 docker build -t webfetch-mcp-server .
 ```
 
-Run the container:
-
-```bash
-make run
-# or: docker run -d --name webfetch-mcp-server webfetch-mcp-server
-```
+Configure your MCP client to use the built image with streamable transport. No persistent server needed.
 
 ## Troubleshooting
 
@@ -270,9 +237,9 @@ make run
 
 ### "Connection closed" / MCP error -32000
 
-**Cause:** Container crashed or is restarting when LM Studio tries to connect.
+**Cause:** Container crashed when the MCP client tried to connect.
 
-**Solution:** Use `docker run --rm` instead of `docker exec`. This ensures a fresh container start each time, avoiding issues with containers stuck in restart loops. See "LM Studio (Without docker-compose)" above.
+**Solution:** Ensure you're using `docker run --rm` in your MCP configuration. This starts a fresh container for each connection, avoiding issues with stale containers.
 
 ### Check container logs
 
