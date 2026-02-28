@@ -13,7 +13,7 @@ An MCP (Model Context Protocol) server that fetches webpages by URL, renders Jav
 
 ## Quick Start
 
-### Using Docker (Recommended)
+### Using Docker with docker-compose
 
 Build and run the server:
 
@@ -22,7 +22,44 @@ docker-compose build
 docker-compose up -d
 ```
 
-The server runs using stdio transport, which is ideal for MCP clients.
+### Using Docker without docker-compose (Recommended for LM Studio)
+
+**Why use `docker run` instead of `exec`?**  
+The container needs to start fresh each time MCP connects. Using `docker run --rm` ensures a clean state and avoids issues with containers stuck in restarting loops.
+
+Build the image:
+
+```bash
+make build
+# or: docker build -t webfetch-mcp-server .
+```
+
+Run the container manually (keeps it running):
+
+```bash
+make run
+# or: docker run -d --rm --name webfetch-mcp-server webfetch-mcp-server
+```
+
+Test it runs correctly:
+
+```bash
+make debug
+# or: docker run --rm webfetch-mcp-server
+```
+
+### Using Make (Recommended)
+
+A `Makefile` is included for easy management:
+
+```bash
+make build      # Build the Docker image
+make run        # Start container in background
+make stop       # Stop the container
+make clean      # Remove container and image
+make logs       # Follow container logs
+make debug      # Run in foreground to see output
+```
 
 ### Running Locally
 
@@ -101,14 +138,31 @@ Edit `~/.config/claude/claude_config.json`:
 }
 ```
 
-### LM Studio
+### LM Studio (Without docker-compose)
 
-In LM Studio MCP settings, add a new server:
+**Important:** Use `docker run --rm` instead of `docker exec`. This ensures the container starts fresh for each MCP connection, avoiding issues with containers stuck in restarting loops.
+
+In LM Studio MCP settings:
 
 - **Name**: webfetch
 - **Type**: stdio
 - **Command**: `docker`
-- **Arguments**: `exec -i webfetch-mcp-server node dist/index.js`
+- **Arguments**: `run --rm -i --entrypoint node webfetch-mcp-server dist/index.js`
+
+**Why this works:**
+- `--rm`: Automatically removes container after exit (clean state each time)
+- `-i`: Keeps stdin open for MCP communication
+- `--entrypoint node`: Overrides the Dockerfile entrypoint to run your script directly
+- No need for a persistent container - LM Studio starts it on-demand
+
+**Alternative: Persistent Container**
+
+If you prefer keeping a container running (like with docker-compose):
+
+1. Start once: `docker run -d --name webfetch-mcp-server webfetch-mcp-server`
+2. Use in LM Studio:
+   - **Command**: `docker`
+   - **Arguments**: `exec -i webfetch-mcp-server node dist/index.js`
 
 ### opencode
 
@@ -122,11 +176,21 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
   mcpServers: {
     webfetch: {
       command: 'docker',
-      args: ['exec', '-i', 'webfetch-mcp-server', 'node', 'dist/index.js']
+      args: ['run', '--rm', '-i', '--entrypoint', 'node', 'webfetch-mcp-server', 'dist/index.js']
     }
   }
 }
 ```
+
+## Why Xvfb is Required
+
+Even in "headless" mode, Chromium/Puppeteer requires an X server for rendering. The Dockerfile includes:
+
+- **Xvfb** (X Virtual Framebuffer): Provides a virtual display
+- **DISPLAY=:99**: Tells Chromium to use the virtual display
+- **Startup script**: Starts Xvfb before running Node.js
+
+Without Xvfb, Puppeteer will crash immediately after starting, causing the container to restart in a loop.
 
 ## Available Tools
 
@@ -174,6 +238,14 @@ https://example.com
 
 ## Building for Production
 
+Build with Make (recommended):
+
+```bash
+make build
+```
+
+Or directly with Docker:
+
 ```bash
 docker build -t webfetch-mcp-server .
 ```
@@ -181,14 +253,33 @@ docker build -t webfetch-mcp-server .
 Run the container:
 
 ```bash
-docker run -d --name webfetch-mcp-server webfetch-mcp-server
+make run
+# or: docker run -d --name webfetch-mcp-server webfetch-mcp-server
 ```
 
 ## Troubleshooting
 
-### "Failed to initialize browser"
+### Container keeps restarting / "Container is not running"
 
-Ensure Chromium is installed in your environment. In Docker, it's included automatically.
+**Cause:** Puppeteer needs a virtual display (Xvfb) even in headless mode. Chromium's headless mode still requires an X server for rendering.
+
+**Solution:** The Dockerfile includes Xvfb automatically. If you're using a custom setup, ensure:
+1. Install Xvfb: `apk add xvfb` (Alpine) or `apt-get install xvfb` (Debian/Ubuntu)
+2. Start Xvfb before running Chromium: `Xvfb :99 -screen 0 1024x768x24 &`
+3. Set DISPLAY env var: `export DISPLAY=:99`
+
+### "Connection closed" / MCP error -32000
+
+**Cause:** Container crashed or is restarting when LM Studio tries to connect.
+
+**Solution:** Use `docker run --rm` instead of `docker exec`. This ensures a fresh container start each time, avoiding issues with containers stuck in restart loops. See "LM Studio (Without docker-compose)" above.
+
+### Check container logs
+
+```bash
+make logs
+# or: docker logs -f webfetch-mcp-server
+```
 
 ### Connection Timeout
 
